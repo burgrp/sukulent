@@ -222,9 +222,9 @@ async function sendRequest(request, username, password, clientPem, trustedPemLis
 	return new Promise((resolve, reject) => {
 
 		const options = {
-			hostname: "lekar-soap.erecept.sukl.cz",
+			hostname: "cuer-soap.erecept.sukl.cz",
 			port: 443,
-			path: "/cuer/Lekar",
+			path: "/",
 			method: "POST",
 			key: clientKey,
 			cert: clientCerts.join("\n"),
