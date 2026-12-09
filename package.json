@@ -2,6 +2,10 @@
 	"name": "sukulent",
 	"version": "1.2025011.2",
 	"author": "pb@drkake.cz",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/burgrp/sukulent.git"
+	},
 	"dependencies": {
 		"jimp": "^0.6.4",
 		"prettify-xml": "1.2.0",

@@ -7,3 +7,18 @@ The production eRecept endpoint is `https://cuer-soap.erecept.sukl.cz/`.
 
 The [official migration notice](https://epreskripce.gov.cz/informace-o-zahajeni-vyuzivani-nove-technologicke-platformy-od-1-6-2026/)
 lists 30 November 2026 as the end date for the old endpoint.
+
+## Publishing to npm
+
+In the [npm package settings](https://www.npmjs.com/package/sukulent/access),
+add a GitHub Actions trusted publisher:
+
+- Organization or user: `burgrp`
+- Repository: `sukulent`
+- Workflow filename: `publish.yml`
+- Environment name: leave blank.
+- Allowed actions: enable `npm publish`.
+
+To publish a new version, increase the package version and push to `master`.
+The workflow uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+instead of an npm access token.
