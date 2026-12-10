@@ -13,6 +13,7 @@ const crypto = require("crypto");
 
 const soap11Ns = "http://schemas.xmlsoap.org/soap/envelope/";
 const soap12Ns = "http://www.w3.org/2003/05/soap-envelope";
+const suklNs = "http://www.sukl.cz/erp/201704";
 
 function streamToBuffer() {
 
@@ -174,8 +175,6 @@ function signRequest(request, certPem) {
 	let doc = new DOMParser().parseFromString(request);
 	removeEmptyTexts(doc.documentElement);
 
-	let suklNs = "http://www.sukl.cz/erp/201704";
-
 	let message = doc.createElementNS(suklNs, "Zprava");
 	function addToMessage(elName, value) {
 		let el = doc.createElement(elName);
@@ -298,38 +297,38 @@ async function saveReply(reply) {
 
 async function saveQrCode(request, reply) {
 
-	let qrFile = "qr.jpg";
+	const qrFile = "qr.jpg";
+	await fsPro.rm(qrFile, { force: true });
 
-	let requestDoc = new DOMParser().parseFromString(request);
-	let platnostDo = requestDoc.getElementsByTagName("ZalozeniPredpisuDotaz")[0].getElementsByTagName("Doklad")[0].getElementsByTagName("PlatnostDo")[0].textContent;
-	platnostDo = platnostDo.replace(/-/g, "");
-
-	let replyDoc = new DOMParser().parseFromString(reply);
-	let replyNs = "http://www.sukl.cz/erp/201704";
-	let elZPD = replyDoc.getElementsByTagNameNS(replyNs, "ZalozeniPredpisuOdpoved")[0];
-	if (elZPD) {
-		console.info("Ukládám QR...");
-
-		let idDokladu = elZPD.getElementsByTagNameNS(replyNs, "Doklad")[0].getElementsByTagNameNS(replyNs, "ID_Dokladu")[0].textContent
-		let qrText = `https://epreskripce.cz/erp?i=${idDokladu}&d=${platnostDo}`;
-
-		let pngStream = streamToBuffer();
-		await QRCode.toFileStream(pngStream, qrText, {
-			type: "png"
-		});
-
-		let pngBuffer = await pngStream.buffer;
-		let image = await Jimp.read(pngBuffer);
-		await image.writeAsync(qrFile);
-	} else {
-		try {
-			await fsPro.unlink(qrFile);
-		} catch (e) {
-			if (e.code !== "ENOENT") {
-				throw e;
-			}
-		}
+	const replyDoc = new DOMParser().parseFromString(reply);
+	const elZPD = replyDoc.getElementsByTagNameNS(suklNs, "ZalozeniPredpisuOdpoved")[0];
+	if (!elZPD) {
+		return;
 	}
+
+	const idDokladu = elZPD.getElementsByTagNameNS(suklNs, "Doklad")[0]
+		?.getElementsByTagNameNS(suklNs, "ID_Dokladu")[0]?.textContent.trim();
+	if (!idDokladu) {
+		throw new Error("V odpovědi chybí identifikátor předpisu (Doklad/ID_Dokladu).");
+	}
+
+	const requestDoc = new DOMParser().parseFromString(request);
+	const platnostDo = requestDoc.getElementsByTagNameNS(suklNs, "Doklad")[0]
+		?.getElementsByTagNameNS(suklNs, "PlatnostDo")[0]?.textContent.trim();
+	if (!platnostDo) {
+		throw new Error("V požadavku chybí datum platnosti předpisu (Doklad/PlatnostDo).");
+	}
+
+	console.info("Ukládám QR...");
+	const qrText = `https://epreskripce.cz/erp?i=${idDokladu}&d=${platnostDo.replace(/-/g, "")}`;
+	const pngStream = streamToBuffer();
+	await QRCode.toFileStream(pngStream, qrText, {
+		type: "png"
+	});
+
+	const pngBuffer = await pngStream.buffer;
+	const image = await Jimp.read(pngBuffer);
+	await image.writeAsync(qrFile);
 }
 
 async function start() {
@@ -353,7 +352,9 @@ async function start() {
 		reply = await sendRequest(signedRequest, authUsername, authPassword, certSuklPem, [certSuklPem, certPerson]);
 		reply = prettifyXml(removeSoapEnvelope(reply));
 
-		await saveQrCode(request, reply);
+		await saveQrCode(request, reply).catch(error => {
+			console.error("Chyba při vytváření QR kódu:", error);
+		});
 
 	} catch (e) {
 		console.error(e);
