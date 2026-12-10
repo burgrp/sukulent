@@ -11,6 +11,9 @@ const fsPro = require("fs").promises;
 const tls = require("tls");
 const crypto = require("crypto");
 
+const soap11Ns = "http://schemas.xmlsoap.org/soap/envelope/";
+const soap12Ns = "http://www.w3.org/2003/05/soap-envelope";
+
 function streamToBuffer() {
 
 	let buffer = Buffer.alloc(0);
@@ -207,7 +210,7 @@ function signRequest(request, certPem) {
 	sig.computeSignature(request);
 	request = sig.getSignedXml();
 
-	request = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Header/><soapenv:Body>${request}</soapenv:Body></soapenv:Envelope>`;
+	request = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="${soap12Ns}"><soapenv:Header/><soapenv:Body>${request}</soapenv:Body></soapenv:Envelope>`;
 
 	return request;
 }
@@ -261,7 +264,8 @@ async function sendRequest(request, username, password, clientPem, trustedPemLis
 
 function removeSoapEnvelope(xml) {
 	let doc = new DOMParser().parseFromString(xml);
-	let soapBody = doc.getElementsByTagNameNS("http://schemas.xmlsoap.org/soap/envelope/", "Body")[0];
+	let soapBody = doc.getElementsByTagNameNS(soap12Ns, "Body")[0]
+		|| doc.getElementsByTagNameNS(soap11Ns, "Body")[0];
 	if (!soapBody) {
 		return xml;
 	}
@@ -280,7 +284,7 @@ function formatAsSoapError(error) {
 	error = error.message || error;
 
 	return `
-<soap:Fault xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+<soap:Fault xmlns:soap="${soap11Ns}">
 <faultcode>soap:Client</faultcode>
 <faultstring>${error}</faultstring>
 </soap:Fault>

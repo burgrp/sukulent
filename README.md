@@ -5,6 +5,9 @@ CLI tool for Electronic prescription as implemented in Czech Rep.
 
 The production eRecept endpoint is `https://cuer-soap.erecept.sukl.cz/`.
 
+Sukulent sends SOAP 1.2 requests with the `application/soap+xml` media type.
+It writes the contents of the SOAP body, including any SOAP fault, to `reply.xml`.
+
 The [official migration notice](https://epreskripce.gov.cz/informace-o-zahajeni-vyuzivani-nove-technologicke-platformy-od-1-6-2026/)
 lists 30 November 2026 as the end date for the old endpoint.
 
