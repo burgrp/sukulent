@@ -6,7 +6,6 @@ CLI tool for Electronic prescription as implemented in Czech Rep.
 The production eRecept endpoint is `https://cuer-soap.erecept.sukl.cz/`.
 
 Sukulent sends SOAP 1.2 requests with the `application/soap+xml` media type.
-For `ZalozeniPredpisuDotaz`, it adds `action="ZalozitPredpis"` to the `Content-Type` header.
 It writes the contents of the SOAP body, including any SOAP fault, to `reply.xml`.
 
 The [official migration notice](https://epreskripce.gov.cz/informace-o-zahajeni-vyuzivani-nove-technologicke-platformy-od-1-6-2026/)
