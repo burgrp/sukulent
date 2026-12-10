@@ -189,6 +189,9 @@ function signRequest(request, certPem) {
 	addToMessage("SW_Klienta", "Sukulent0000");
 
 	let root = doc.documentElement;
+	const soapAction = root.namespaceURI === suklNs && root.localName === "ZalozeniPredpisuDotaz"
+		? "ZalozitPredpis"
+		: undefined;
 	root.appendChild(message);
 
 
@@ -212,15 +215,16 @@ function signRequest(request, certPem) {
 
 	request = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="${soap12Ns}"><soapenv:Header/><soapenv:Body>${request}</soapenv:Body></soapenv:Envelope>`;
 
-	return request;
+	return { request, soapAction };
 }
 
-async function sendRequest(request, username, password, clientPem, trustedPemList = []) {
+async function sendRequest({ request, soapAction }, username, password, clientPem, trustedPemList = []) {
 	let clientCredentials = selectClientCredentials(clientPem);
 	let clientKey = clientCredentials.key;
 	let clientCerts = clientCredentials.certChain;
 	let excludeSubjects = new Set(clientCredentials.leafSubject ? [clientCredentials.leafSubject] : []);
 	let trustedCerts = gatherTrustedCerts([clientPem, ...trustedPemList], excludeSubjects);
+	const contentType = "application/soap+xml; charset=utf-8";
 
 	return new Promise((resolve, reject) => {
 
@@ -234,7 +238,7 @@ async function sendRequest(request, username, password, clientPem, trustedPemLis
 			ca: Array.from(new Set([...tls.rootCertificates, ...trustedCerts])),
 			auth: `${username}:${password}`,
 			headers: {
-				"Content-Type": "application/soap+xml; charset=utf-8"
+				"Content-Type": soapAction ? `${contentType}; action="${soapAction}"` : contentType
 			}
 		};
 
