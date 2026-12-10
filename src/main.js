@@ -170,9 +170,8 @@ function removeEmptyTexts(parent) {
 	remove.forEach(el => parent.removeChild(el));
 }
 
-function signRequest(request, certPem) {
+function signRequest(doc, certPem) {
 
-	let doc = new DOMParser().parseFromString(request);
 	removeEmptyTexts(doc.documentElement);
 
 	let message = doc.createElementNS(suklNs, "Zprava");
@@ -191,7 +190,7 @@ function signRequest(request, certPem) {
 	root.appendChild(message);
 
 
-	request = root.toString();
+	let request = root.toString();
 
 	let sig = new xmlCrypto.SignedXml(false);
 
@@ -214,7 +213,11 @@ function signRequest(request, certPem) {
 	return request;
 }
 
-async function sendRequest(request, username, password, clientPem, trustedPemList = []) {
+async function sendRequest(request, username, password, clientPem, trustedPemList = [], soapAction) {
+	if (soapAction !== undefined && !/^[A-Za-z][A-Za-z0-9]*$/.test(soapAction)) {
+		throw new Error("Neplatný název SOAP akce.");
+	}
+	const contentType = "application/soap+xml; charset=utf-8";
 	let clientCredentials = selectClientCredentials(clientPem);
 	let clientKey = clientCredentials.key;
 	let clientCerts = clientCredentials.certChain;
@@ -233,7 +236,7 @@ async function sendRequest(request, username, password, clientPem, trustedPemLis
 			ca: Array.from(new Set([...tls.rootCertificates, ...trustedCerts])),
 			auth: `${username}:${password}`,
 			headers: {
-				"Content-Type": "application/soap+xml; charset=utf-8"
+				"Content-Type": soapAction === undefined ? contentType : `${contentType}; action="${soapAction}"`
 			}
 		};
 
@@ -331,7 +334,7 @@ async function saveQrCode(request, reply) {
 	await image.writeAsync(qrFile);
 }
 
-async function start() {
+async function start({ requestXml, soapAction, useDefaultSoapAction = false } = {}) {
 
 	let reply;
 
@@ -339,17 +342,23 @@ async function start() {
 
 		console.info("Načítám data...");
 
-		let request = await load("request.xml");
+		let request = requestXml ?? await load("request.xml");
 		let certPerson = await load("cert-person.pem");
 		let certSuklPem = await load("cert-sukl.pem");
 		let authUsername = await load("auth-username.txt");
 		let authPassword = await load("auth-password.txt");
 
 		console.info("Podepisuji XML...");
-		let signedRequest = signRequest(request, certPerson);
+		const doc = new DOMParser().parseFromString(request);
+		const root = doc.documentElement;
+		if (useDefaultSoapAction && soapAction === undefined
+			&& root?.localName === "ZalozeniPredpisuDotaz" && root.namespaceURI === suklNs) {
+			soapAction = "ZalozitPredpis";
+		}
+		let signedRequest = signRequest(doc, certPerson);
 
 		console.info("Odesílám požadavek...");
-		reply = await sendRequest(signedRequest, authUsername, authPassword, certSuklPem, [certSuklPem, certPerson]);
+		reply = await sendRequest(signedRequest, authUsername, authPassword, certSuklPem, [certSuklPem, certPerson], soapAction);
 		reply = prettifyXml(removeSoapEnvelope(reply));
 
 		await saveQrCode(request, reply).catch(error => {
@@ -365,6 +374,10 @@ async function start() {
 	await saveReply(reply);
 
 	console.info("Hotovo.");
+	return reply;
 }
 
-start().catch(console.error);
+module.exports = { start };
+if (require.main === module) {
+	start({ useDefaultSoapAction: true }).catch(console.error);
+}
